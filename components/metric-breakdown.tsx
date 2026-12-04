@@ -53,6 +53,12 @@ export default function MetricBreakdown({
             ? "Pending payments, reversed receipts, credit transfers, and personal payments are excluded."
             : "Partner profit includes recorded custom expense splits, so it may differ from a simple ownership percentage of total profit. Internal credit transfers have unknown cash receipts here; repayments are tracked in the personal ledger."}
         </p>
+        {!proceeds && data.deals.some((d) => d.costProvisional) && (
+          <p>
+            DBZ profit uses provisional USD purchase costs until the supplier is
+            fully paid.
+          </p>
+        )}
         {!proceeds && result.incomplete > 0 && (
           <p className="metric-incomplete" role="status">
             {result.incomplete} sale(s) incomplete: missing sale totals or item

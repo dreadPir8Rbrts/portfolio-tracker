@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Loan, LoanMovement } from "./loans";
 import type { Grading } from "./grading";
 export const ids = [
   "dread",
@@ -71,6 +72,8 @@ export type Checkpoint = z.infer<typeof checkpointSchema> & { id: string };
 export const dealSchema = z
   .object({
     id: z.string().uuid(),
+    dbzOrderId: z.string().uuid().optional(),
+    costProvisional: z.boolean().optional(),
     name: z.string().trim().min(1).max(200),
     source: z.string().max(200),
     variant: z.string().max(200),
@@ -156,6 +159,9 @@ export const eventSchema = z
     notes: z.string().trim().min(1).max(5000),
     close: z.boolean().default(false),
     reference: z.string().max(500).optional(),
+    dbzOrderId: z.string().uuid().optional(),
+    loanId: z.string().uuid().optional(),
+    loanAmount: cents.optional(),
     source: z.literal("ebay").optional(),
     sourceCategory: z
       .enum([
@@ -263,7 +269,12 @@ export const eventSchema = z
       !["void", "ownership_correction"].includes(e.kind) &&
       e.amount <= 0 &&
       !(["sale", "credit_sale"].includes(e.kind) && e.close) &&
-      !(e.kind === "sale" && e.saleTerms)
+      !(e.kind === "sale" && e.saleTerms) &&
+      !(
+        e.loanId &&
+        (e.loanAmount ?? 0) > 0 &&
+        ["payment", "on_behalf"].includes(e.kind)
+      )
     )
       issue("Amount must be positive (or zero for a final sale)");
     if (["sale", "credit_sale"].includes(e.kind) && e.fees > e.amount)
@@ -331,6 +342,8 @@ export type Data = {
   inventory?: Inventory[];
   checkpoints?: Checkpoint[];
   grading?: Grading[];
+  loans?: Loan[];
+  loanMovements?: LoanMovement[];
 };
 export const money = (c: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(

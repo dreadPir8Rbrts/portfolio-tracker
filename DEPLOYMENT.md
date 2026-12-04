@@ -1,4 +1,7 @@
-# Deploying identity-based username login
+# Deploying Ninjadex Ledger
+
+Reviewed against repository configuration November 25, 2026. This guide does not
+confirm which commit is deployed.
 
 The app uses Supabase Auth for passwords and sessions. `public.people.id` is the
 login username; `name` is the display name. `auth_user_id` uniquely links the Auth
@@ -37,3 +40,48 @@ Login failures are generic. A database-backed limit permits ten attempts per
 username per minute, in addition to Supabase Auth's own limits. Session tokens
 are passed only to the caller and never logged or cached. The Next.js route uses
 them to establish SSR cookies and checks the resulting identity before success.
+
+
+## Release verification
+
+The repository contains twelve migrations, through
+`20261119204642_shared_loans.sql`. The Loans page and data loader require that
+migration before deploying the updated app. It adds principal records and
+partner-scoped read access; the loan RPC records full cash and derived partner
+shares atomically. Grading-enabled app code requires
+`20261109194900_grading_submissions.sql`; eBay reporting also requires `20261108194604_ebay_source_classification.sql`.
+Check the target's migration history before applying anything. Existing deployed
+projects must not replay historical data-import scripts.
+
+The equal-per-card expense policy is an application calculation change in
+`lib/model.ts` and `lib/sales.ts`; it needs no new schema migration. Deploy code
+that understands `expenseAllocation` to display opted-in deals' P/L correctly.
+Verify loan history/repayment forms, partner loan visibility, balance drilldowns, proceeds/P&L breakdowns, eBay views and grading after
+deployment with appropriately scoped accounts. Do not use production financial
+writes as smoke tests.
+
+`.do/app.yaml` is a template: replace the repository and publishable-key
+placeholders, and add `APP_ORIGIN` at runtime (it is not included in the template).
+Use the actual HTTPS origin or App Platform's `${APP_URL}` binding. Do not infer
+successful deployment from local Git status.
+
+Private CSVs, import scripts, handoff documents and the local demo route are
+excluded from Git. They are not required at runtime; the public checkout does
+not contain the private demo or historical test fixtures. Keep these files out
+of public commits. No commit or push is authorized merely by following this guide.
+
+
+## DBZ page deployment (December 3, 2026)
+
+Deploy the DBZ page only after migration `20261203145131_dbz_pack_sales.sql`.
+The schema and initial order are already applied to the configured project.
+No new environment variables or privileged client keys are required. DBZ sales
+and receipts are permitted for the two linked owners; supplier funding, costs
+and corrections remain admin-only. Deploy the local code through the user's
+normal GitHub/DigitalOcean flow; this session did not push or deploy it.
+
+
+DBZ follow-up migrations `20261203160508_dbz_personal_inventory.sql` and
+`20261203161244_dbz_preorders_line_totals.sql` are applied. Deploy matching UI
+for personal-use exclusions, exact line totals, preorder dates and shipment status.
+The punch collectz sale and receipt are already posted; do not re-enter them.

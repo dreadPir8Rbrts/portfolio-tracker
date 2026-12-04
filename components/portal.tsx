@@ -31,6 +31,8 @@ import { salePerformance } from "@/lib/sales";
 import { collectedProceeds } from "@/lib/collected-proceeds";
 import { DealForm, EntryForm } from "./forms";
 import Records from "./records";
+import LoansPanel from "./loans";
+import { LoanRequest } from "@/lib/loans";
 import GradingPanel from "./grading";
 import { GradingRequest, prepareGrading } from "@/lib/grading";
 import BalanceStatement from "./balance-statement";
@@ -46,7 +48,8 @@ type Tab =
   | "activity"
   | "people"
   | "records"
-  | "grading";
+  | "grading"
+  | "loans";
 const date = (s: string) =>
   new Date(s + "T12:00:00").toLocaleDateString("en-US", {
     month: "short",
@@ -176,6 +179,20 @@ export default function Portal({
     }
     setNotice("Grading submission saved. Any paid expense is linked once.");
   }
+  async function saveLoan(request: LoanRequest) {
+    if (demo) throw new Error("Use the signed-in app to record loans");
+    const res = await fetch("/api/loans", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    await refresh();
+    setNotice(
+      "Loan movement recorded. Principal and partner balances updated.",
+    );
+  }
   const admin = data?.admin ?? false;
   if (!data)
     return (
@@ -243,6 +260,7 @@ export default function Portal({
     { id: "deals" as Tab, label: "Deals & inventory", icon: Layers },
     { id: "activity" as Tab, label: "Transactions", icon: ArrowLeftRight },
     { id: "grading" as Tab, label: "Grading", icon: ShieldCheck },
+    { id: "loans" as Tab, label: "Loans", icon: ShieldCheck },
     ...(admin ? [{ id: "people" as Tab, label: "Partners", icon: Users }] : []),
   ];
   const activity = data.events.filter(
@@ -258,6 +276,12 @@ export default function Portal({
   const reversed = new Set(
     data.events.filter((e) => e.kind === "void").map((e) => e.target),
   );
+  const entryLabel = (e: Entry) =>
+    e.loanId
+      ? e.kind === "on_behalf"
+        ? "Loan advance — partner share"
+        : "Loan repayment — partner share"
+      : kindNames[e.kind];
   function exportStatement() {
     exportCsv([
       [
@@ -270,10 +294,11 @@ export default function Portal({
         "Fees USD",
         "Notes",
         "Status",
+        "Full loan movement USD",
       ],
       ...activity.map((e) => [
         e.date,
-        kindNames[e.kind],
+        entryLabel(e),
         data!.deals.find((d) => d.id === e.dealId)?.name ?? "",
         people[e.from],
         e.to ? people[e.to] : "",
@@ -281,6 +306,7 @@ export default function Portal({
         (e.fees / 100).toFixed(2),
         e.notes,
         reversed.has(e.id) ? "Reversed" : "Recorded",
+        e.loanAmount !== undefined ? (e.loanAmount / 100).toFixed(2) : "",
       ]),
     ]);
   }
@@ -321,7 +347,7 @@ export default function Portal({
             <tr key={e.id} className={reversed.has(e.id) ? "reversed" : ""}>
               <td>
                 <strong>
-                  {kindNames[e.kind]}{" "}
+                  {entryLabel(e)}{" "}
                   {reversed.has(e.id) && <span className="tag">Reversed</span>}
                 </strong>
                 <small>{e.notes}</small>
@@ -350,11 +376,15 @@ export default function Portal({
               <td className="nowrap">{date(e.date)}</td>
               <td className="right amount">
                 {money(e.amount)}
+                {e.loanAmount !== undefined && (
+                  <small>Full loan movement: {money(e.loanAmount)}</small>
+                )}
                 {e.fees > 0 && <small>{money(e.fees)} fees</small>}
               </td>
               {admin && (
                 <td>
-                  {e.kind !== "void" &&
+                  {!e.loanId &&
+                    e.kind !== "void" &&
                     ![
                       "purchase_obligation",
                       "ownership_correction",
@@ -491,6 +521,18 @@ export default function Portal({
         </div>
         <span className="nav-label">WORKSPACE</span>
         <nav>
+          {!demo && (data.admin || ["dread", "1of1"].includes(data.person)) && (
+            <a
+              href="/dbz"
+              style={{
+                display: "block",
+                padding: "12px 18px",
+                color: "var(--accent)",
+              }}
+            >
+              DBZ Pack Sales ↗
+            </a>
+          )}
           {nav.map((n) => (
             <button
               key={n.id}
@@ -588,6 +630,12 @@ export default function Portal({
                     ? "YOUR SHARE, AT A GLANCE"
                     : "THE COLLECTION, CONNECTED"}
               </span>
+              {data.deals.some((d) => d.costProvisional) && (
+                <p role="status">
+                  DBZ USD inventory costs and profit are provisional until the
+                  supplier is fully paid.
+                </p>
+              )}
               <h1>
                 {selected
                   ? chosen?.name
@@ -597,34 +645,38 @@ export default function Portal({
                       : "Realized profit / loss breakdown"
                     : statement
                       ? "Balance breakdown"
-                      : tab === "grading"
-                        ? "Grading submissions"
-                        : tab === "records"
-                          ? "Records & reconciliation"
-                          : tab === "overview"
-                            ? "Portfolio overview"
-                            : tab === "personal"
-                              ? "My dashboard"
-                              : tab === "deals"
-                                ? "Deals & inventory"
-                                : tab === "people"
-                                  ? "Your partners"
-                                  : "Transactions"}
+                      : tab === "loans"
+                        ? "Shared loans"
+                        : tab === "grading"
+                          ? "Grading submissions"
+                          : tab === "records"
+                            ? "Records & reconciliation"
+                            : tab === "overview"
+                              ? "Portfolio overview"
+                              : tab === "personal"
+                                ? "My dashboard"
+                                : tab === "deals"
+                                  ? "Deals & inventory"
+                                  : tab === "people"
+                                    ? "Your partners"
+                                    : "Transactions"}
               </h1>
               <p>
                 {selected
                   ? "Ownership, funding, and the complete deal history."
-                  : tab === "grading"
-                    ? "Submission progress, grades, and grading costs across your deals."
-                    : tab === "overview"
-                      ? "A clear picture of your cards, capital, and partnerships."
-                      : tab === "personal"
-                        ? "Your collections, your balances, and where every dollar went."
-                        : tab === "activity"
-                          ? "Every movement of money, with a record you can follow."
-                          : tab === "people"
-                            ? "Shared collections. Individual relationships."
-                            : "From the first purchase to the final payout."}
+                  : tab === "loans"
+                    ? "Advances, principal repayments, and shared receivables."
+                    : tab === "grading"
+                      ? "Submission progress, grades, and grading costs across your deals."
+                      : tab === "overview"
+                        ? "A clear picture of your cards, capital, and partnerships."
+                        : tab === "personal"
+                          ? "Your collections, your balances, and where every dollar went."
+                          : tab === "activity"
+                            ? "Every movement of money, with a record you can follow."
+                            : tab === "people"
+                              ? "Shared collections. Individual relationships."
+                              : "From the first purchase to the final payout."}
               </p>
             </div>
             <div className="heading-actions">
@@ -897,6 +949,9 @@ export default function Portal({
             </>
           ) : (
             <>
+              {tab === "loans" && (
+                <LoansPanel data={data} onSave={saveLoan} demo={demo} />
+              )}
               {tab === "grading" && (
                 <GradingPanel
                   data={data}

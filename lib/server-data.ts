@@ -31,13 +31,16 @@ export async function readData() {
       if (data.length < 500) return rows;
     }
   }
-  const [deals, events, inventory, checkpoints, grading] = await Promise.all([
-    all("deals", "created_at"),
-    all("entries", "seq"),
-    all("inventory_items", "created_at", true),
-    all("reconciliation_checkpoints", "created_at", true),
-    all("grading", "created_at", true),
-  ]);
+  const [deals, events, inventory, checkpoints, grading, loans, loanMovements] =
+    await Promise.all([
+      all("deals", "created_at"),
+      all("entries", "seq"),
+      all("inventory_items", "created_at", true),
+      all("reconciliation_checkpoints", "created_at", true),
+      all("grading", "created_at", true),
+      all("loans", "created_at", true),
+      all("loan_movements", "seq", true),
+    ]);
   return {
     db,
     data: {
@@ -45,6 +48,8 @@ export async function readData() {
       inventory,
       checkpoints,
       grading,
+      loans,
+      loanMovements,
       deals: deals as Deal[],
       events: events as Entry[],
     } as Data,

@@ -1509,3 +1509,30 @@ dialog::backdrop {
 .grading-row .text-button {
   text-align: left;
 }
+
+/* Dedicated pack inventory workspace. */
+.dbz { margin-top:24px; }
+.dbz-heading,.dbz-actions { display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap; }
+.dbz h1 { font-size:32px;margin:8px 0; }
+.dbz .eyebrow { color:var(--accent); }
+.dbz p,.dbz-stats span { color:var(--muted);line-height:1.6; }
+.dbz-stats { display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:20px 0; }
+.dbz-stats article,.dbz-box { border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:20px; }
+.dbz-stats strong { display:block;font-size:24px;margin-top:10px; }
+.dbz-box { margin:20px 0; }
+.dbz-box h2 { margin-top:0; }
+.dbz-scroll { overflow:auto; }
+.dbz table { width:100%;border-collapse:collapse; }
+.dbz th,.dbz td { text-align:left;padding:14px 10px;border-bottom:1px solid var(--line); }
+.dbz th { color:var(--muted);font-size:12px; }
+.dbz button { border:1px solid var(--line);background:var(--surface-raised);color:var(--ink);padding:10px 14px;border-radius:8px; }
+.dbz button.primary { background:var(--accent);color:#17100a;font-weight:700; }
+.dbz label { display:grid;gap:6px;margin:12px 0; }
+.dbz input,.dbz select,.dbz textarea { width:100%;min-width:0;padding:10px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface-inset);color:var(--ink); }
+.dbz-sale { border-top:1px solid var(--line);padding:16px 0; }
+.dbz-sale button { margin-right:8px; }
+.dbz-message { padding:12px;border:1px solid var(--accent-line);border-radius:8px; }
+.dbz-overlay { position:fixed;inset:0;background:#000b;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px; }
+.dbz-dialog { background:var(--surface);border:1px solid var(--line);border-radius:12px;max-width:680px;width:100%;max-height:90vh;overflow:auto;padding:24px; }
+.dbz fieldset { border:1px solid var(--line);margin:16px 0;border-radius:8px; }
+@media(max-width:600px){.dbz h1{font-size:26px}.dbz-box{padding:14px}.dbz-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dbz-stats strong{font-size:21px}}

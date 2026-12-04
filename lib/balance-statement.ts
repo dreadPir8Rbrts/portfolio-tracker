@@ -33,6 +33,10 @@ export function pairBalance(
 }
 
 function describe(entry: Entry, events: Entry[]): string {
+  if (entry.loanId)
+    return entry.kind === "on_behalf"
+      ? `${people[entry.from]} advanced ${money(entry.loanAmount ?? 0)} to the borrower; ${money(entry.amount)} funds the other owner's share.`
+      : `${people[entry.to!]} received ${money(entry.loanAmount ?? 0)} of loan principal; ${money(entry.amount)} credits the other owner's share.`;
   const actor = people[entry.from];
   const recipient = entry.to ? people[entry.to] : "";
   switch (entry.kind) {
@@ -111,7 +115,13 @@ export function balanceStatement(
     rows.push({
       id: event?.id ?? `acquisition:${step.deal!.id}`,
       date: step.date,
-      title: event ? kindNames[event.kind] : "Acquisition funding",
+      title: event
+        ? event.loanId
+          ? event.kind === "on_behalf"
+            ? "Shared loan advance"
+            : "Loan principal repayment"
+          : kindNames[event.kind]
+        : "Acquisition funding",
       explanation: event
         ? describe(event, events)
         : step.deal!.fundingMode === "seller_credit"

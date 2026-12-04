@@ -11,6 +11,19 @@ export async function POST(request: Request) {
       throw new Error(
         "Ownership corrections and internal transfers require an atomic reviewed update",
       );
+    if (
+      e.dbzOrderId ||
+      data.deals.some((d) => d.id === e.dealId && d.dbzOrderId)
+    )
+      throw new Error("Use DBZ Pack Sales for this order");
+    if (e.loanId) throw new Error("Record loan movements through Loans");
+    if (
+      e.kind === "void" &&
+      data.loanMovements?.some((m) => m.entry_id === e.target)
+    )
+      throw new Error(
+        "Loan corrections require principal and partner shares to be reconciled together",
+      );
     validateEntry(e, data.deals, data.events);
     if (e.kind === "void") {
       const target = data.events.find((x) => x.id === e.target)!;

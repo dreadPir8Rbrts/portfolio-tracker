@@ -64,6 +64,60 @@ export function activeEntries(entries: Entry[]): Entry[] {
   return entries.filter((e) => e.kind !== "void" && !voided.has(e.id));
 }
 export function project(deal: Deal, entries: Entry[]) {
+  // FX supplier orders permit sales before final supplier funding. Only actual
+  // cash creates partner debt; provisional inventory cost never creates funding.
+  if (deal.dbzOrderId) {
+    const capital = zero(),
+      funded = zero(),
+      pending = zero(),
+      profit = zero(),
+      positions = zero();
+    const costShares = allocate(deal.cost, deal.members);
+    let cost = deal.cost,
+      proceeds = 0;
+    for (const e of activeEntries(entries).filter(
+      (e) => e.dealId === deal.id,
+    )) {
+      const n = e.amount - e.fees;
+      if (e.kind === "purchase_funding" || e.kind === "expense") {
+        const shares = allocate(e.amount, deal.members);
+        for (const p of ids) positions[p] -= shares[p];
+        positions[e.from] += e.amount;
+        capital[e.from] += e.amount;
+        funded[e.from] += e.amount;
+        if (e.kind === "expense") {
+          cost += e.amount;
+          for (const p of ids) costShares[p] += shares[p];
+        }
+      } else if (e.kind === "sale") {
+        const shares = allocate(n, deal.members);
+        proceeds += n;
+        for (const p of ids) {
+          positions[p] += shares[p];
+          pending[p] += shares[p];
+        }
+        positions[e.from] -= n;
+        pending[e.from] -= n;
+      } else throw new Error("Use DBZ workflow for this order");
+    }
+    return {
+      capital,
+      funded,
+      pending,
+      profit,
+      positions,
+      costShares,
+      cost,
+      proceeds,
+      closed: false,
+      edges: settle(positions),
+      unrecovered: Math.max(
+        0,
+        ids.reduce((n, p) => n + funded[p], 0) - proceeds,
+      ),
+    };
+  }
+
   const capital = zero(),
     pending = zero(),
     profit = zero();

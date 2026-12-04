@@ -12,6 +12,14 @@ export async function POST(request: Request) {
         children: z.array(inventorySchema).min(1).max(1000),
       })
       .parse(await request.json());
+    if (
+      data.inventory?.some(
+        (i) =>
+          i.id === parent &&
+          data.deals.some((d) => d.id === i.deal_id && d.dbzOrderId),
+      )
+    )
+      throw new Error("DBZ pack inventory is managed on the DBZ page");
     const { error } = await db.rpc("split_inventory", { parent, children });
     if (error) throw new Error(error.message);
     return Response.json({ ok: true });
