@@ -19,7 +19,7 @@ export async function POST(request: Request) {
           data.deals.some((d) => d.id === i.deal_id && d.dbzOrderId),
       )
     )
-      throw new Error("DBZ pack inventory is managed on the DBZ page");
+      throw new Error("Manage pack inventory in Booster Pack Sales");
     const { error } = await db.rpc("split_inventory", { parent, children });
     if (error) throw new Error(error.message);
     return Response.json({ ok: true });

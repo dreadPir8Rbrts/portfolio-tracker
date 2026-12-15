@@ -64,7 +64,7 @@ export function activeEntries(entries: Entry[]): Entry[] {
   return entries.filter((e) => e.kind !== "void" && !voided.has(e.id));
 }
 export function project(deal: Deal, entries: Entry[]) {
-  // FX supplier orders permit sales before final supplier funding. Only actual
+  // Booster pack orders permit sales before final supplier funding. Only actual
   // cash creates partner debt; provisional inventory cost never creates funding.
   if (deal.dbzOrderId) {
     const capital = zero(),
@@ -98,7 +98,7 @@ export function project(deal: Deal, entries: Entry[]) {
         }
         positions[e.from] -= n;
         pending[e.from] -= n;
-      } else throw new Error("Use DBZ workflow for this order");
+      } else throw new Error("Use Booster Pack Sales for this order");
     }
     return {
       capital,

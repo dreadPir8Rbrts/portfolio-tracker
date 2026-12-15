@@ -1,6 +1,6 @@
 # Deploying Ninjadex Ledger
 
-Reviewed against repository configuration November 25, 2026. This guide does not
+Reviewed against repository configuration December 15, 2026. This guide does not
 confirm which commit is deployed.
 
 The app uses Supabase Auth for passwords and sessions. `public.people.id` is the
@@ -44,9 +44,9 @@ them to establish SSR cookies and checks the resulting identity before success.
 
 ## Release verification
 
-The repository contains twelve migrations, through
-`20261119204642_shared_loans.sql`. The Loans page and data loader require that
-migration before deploying the updated app. It adds principal records and
+The local workspace contains 20 migrations through
+`20261215185716_booster_pack_currencies.sql`. All 20 names and versions match the configured project’s remote history as of December 15, 2026. The Loans page and data loader require
+`20261119204642_shared_loans.sql` before deploying the updated app. It adds principal records and
 partner-scoped read access; the loan RPC records full cash and derived partner
 shares atomically. Grading-enabled app code requires
 `20261109194900_grading_submissions.sql`; eBay reporting also requires `20261108194604_ebay_source_classification.sql`.
@@ -71,17 +71,23 @@ not contain the private demo or historical test fixtures. Keep these files out
 of public commits. No commit or push is authorized merely by following this guide.
 
 
-## DBZ page deployment (December 3, 2026)
+## Booster Pack Sales deployment (December 15, 2026)
 
-Deploy the DBZ page only after migration `20261203145131_dbz_pack_sales.sql`.
-The schema and initial order are already applied to the configured project.
-No new environment variables or privileged client keys are required. DBZ sales
-and receipts are permitted for the two linked owners; supplier funding, costs
-and corrections remain admin-only. Deploy the local code through the user's
-normal GitHub/DigitalOcean flow; this session did not push or deploy it.
+The configured database has all 20 migrations. Local HEAD `a019307` tracks 17.
+Check that the release includes the new page, proxy matcher, navigation and pack
+code along with all three migrations absent from that commit.
 
+- `20261206210112_dbz_supplier_adjustment.sql`
+- `20261206210728_dbz_refund_applied_credit.sql`
+- `20261215185716_booster_pack_currencies.sql`
 
-DBZ follow-up migrations `20261203160508_dbz_personal_inventory.sql` and
-`20261203161244_dbz_preorders_line_totals.sql` are applied. Deploy matching UI
-for personal-use exclusions, exact line totals, preorder dates and shipment status.
-The punch collectz sale and receipt are already posted; do not re-enter them.
+Older clients assume all invoices are CAD and can mislabel USD balances.
+Keep the existing RPCs and API path. No new environment variables are required.
+
+Check that `/dbz` redirects to `/booster-packs`. Switch orders and verify
+supplier currency, payments, stock, shipments and customer balances. CAD
+orders show both CAD and USD payments. USD orders show fixed inventory costs
+and a USD payable. Check that reversed receipts remain excluded from totals.
+Confirm that pending grading submissions can show paid fees and that partner
+statements distinguish noncash adjustments from expenses. Use read-only
+checks in production. Existing orders must not be reimported.

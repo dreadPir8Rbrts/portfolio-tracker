@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { DbzData, dbzSummary } from "@/lib/dbz";
 import { money, parseMoney } from "@/lib/model";
-const cad = (n: number) => "CA" + money(n);
+const priceInput = (price?: number | null) =>
+  price == null ? "" : (price / 100).toFixed(2);
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Puerto_Rico",
@@ -27,6 +28,10 @@ export default function DbzPanel() {
     const res = await fetch("/api/dbz", { cache: "no-store" }),
       body = await res.json();
     if (!res.ok) throw new Error(body.error);
+    body.orders.sort(
+      (a: DbzData["orders"][number], b: DbzData["orders"][number]) =>
+        b.acquired.localeCompare(a.acquired),
+    );
     setData(body);
     setOrderId((current) => current || body.orders[0]?.id || "");
   }
@@ -36,7 +41,7 @@ export default function DbzPanel() {
   if (!data)
     return (
       <section className="dbz">
-        <h1>DBZ Pack Sales</h1>
+        <h1>Booster Pack Sales</h1>
         <p role="status">{error || "Loading order…"}</p>
         {error && (
           <button onClick={() => load().catch((e) => setError(e.message))}>
@@ -48,13 +53,16 @@ export default function DbzPanel() {
   if (!orderId || !data.orders.length)
     return (
       <section className="dbz">
-        <h1>DBZ Pack Sales</h1>
-        <p>No DBZ orders are available for this account.</p>
+        <h1>Booster Pack Sales</h1>
+        <p>No booster pack orders are available for this account.</p>
       </section>
     );
   const summary = dbzSummary(data, orderId),
     admin = data.identity.admin,
     canSell = admin || ["dread", "1of1"].includes(data.identity.person);
+  const isCad = summary.currency === "CAD";
+  const invoiceMoney = (amount: number) =>
+    (isCad ? "CA" : "US") + money(amount);
   const sellable = summary.items.filter((i) => i.available > 0);
   const names = new Map(data.items.map((i) => [i.id, i.name]));
   function open(kind: string, id = "") {
@@ -68,7 +76,7 @@ export default function DbzPanel() {
         item_id: sellable[0]?.id ?? "",
         quantity: "1",
         lineTotal: "",
-        price: ((sellable[0]?.suggested_usd ?? 0) / 100).toFixed(2),
+        price: priceInput(sellable[0]?.suggested_usd),
       },
     ]);
   }
@@ -88,7 +96,7 @@ export default function DbzPanel() {
         body.person = f.get("person");
         body.usd = parseMoney(f.get("usd"));
       }
-      if (mode === "supplier") body.cad = parseMoney(f.get("cad"));
+      if (mode === "supplier" && isCad) body.cad = parseMoney(f.get("cad"));
       if (mode === "sale") {
         body.buyer = f.get("buyer");
         body.platform = f.get("platform");
@@ -132,7 +140,7 @@ export default function DbzPanel() {
   const due = sale
     ? sale.total -
       data.receipts
-        .filter((r) => r.sale_id === sale.id)
+        .filter((r) => r.sale_id === sale.id && !r.reversed_on)
         .reduce((n, r) => n + r.amount, 0)
     : 0;
   return (
@@ -140,8 +148,10 @@ export default function DbzPanel() {
       <header className="dbz-heading">
         <div>
           <p className="eyebrow">Dread + 1of1 · 50/50</p>
-          <h1>DBZ Pack Sales</h1>
-          <p>Original order, pack inventory, buyers and payments.</p>
+          <h1>Booster Pack Sales</h1>
+          <p>
+            {summary.order.name} · {summary.currency} invoice
+          </p>
         </div>
         <div className="dbz-actions">
           {canSell && (
@@ -155,7 +165,11 @@ export default function DbzPanel() {
           )}
           {admin && (
             <>
-              <button onClick={() => open("supplier")}>Supplier payment</button>
+              {summary.supplierOwed > 0 && (
+                <button onClick={() => open("supplier")}>
+                  Supplier payment
+                </button>
+              )}
               <button onClick={() => open("expense")}>Shipping / fee</button>
             </>
           )}
@@ -164,10 +178,20 @@ export default function DbzPanel() {
       {data.orders.length > 1 && (
         <label>
           Order
-          <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+          <select
+            value={orderId}
+            disabled={busy || !!mode}
+            onChange={(e) => {
+              setOrderId(e.target.value);
+              setSearch("");
+              setSuccess("");
+              setError("");
+              pending.current = null;
+            }}
+          >
             {data.orders.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.name} · {o.acquired}
+                {o.name} · {o.acquired} · {o.supplier_currency ?? "CAD"}
               </option>
             ))}
           </select>
@@ -216,7 +240,8 @@ export default function DbzPanel() {
           ["Sales USD", money(summary.revenue)],
           ["Sale payments USD", money(summary.received)],
           ["Customer credit held", money(summary.customerCredit)],
-          ["Still owed USD", money(summary.owed)],
+          ["Customers owe (USD)", money(summary.owed)],
+          ["Supplier still owed", invoiceMoney(summary.supplierOwed)],
         ].map(([label, value]) => (
           <article key={label}>
             <span>{label}</span>
@@ -233,7 +258,9 @@ export default function DbzPanel() {
         <p>
           {summary.provisional
             ? "USD purchase cost is estimated using the blended exchange rate of actual supplier payments. It will update when the remaining CAD balance is paid."
-            : "Purchase cost uses the actual USD total paid to the supplier."}{" "}
+            : isCad
+              ? "Purchase cost uses the actual USD total paid to the supplier."
+              : "The USD invoice fixes pack costs. Partner balances reflect only payments made."}{" "}
           Historical sale prices and receipts are preserved.
         </p>
         <div className="dbz-stats">
@@ -253,17 +280,20 @@ export default function DbzPanel() {
           ))}
         </div>
         <p>
-          Each partner owns 50%. Profit here includes all recorded DBZ expenses;
-          dashboard profit allocates deal expenses to sold inventory.
+          Each partner owns 50%. Profit here includes all expenses for this
+          order. The dashboard profit allocates deal expenses to sold inventory.
         </p>
       </div>
       <div className="dbz-box">
         <h2>Initial order & supplier payments</h2>
         <p>
           Stock received: {summary.order.received_on || summary.order.acquired}{" "}
-          · Total {cad(summary.order.cad_total)} · Paid {cad(summary.cadPaid)} (
-          {money(summary.usdPaid)} USD) ·{" "}
-          <strong>Supplier still owed {cad(summary.cadOwed)}</strong>
+          · Total {invoiceMoney(summary.supplierTotal)} · Paid{" "}
+          {invoiceMoney(summary.supplierPaid)}
+          {isCad && " (" + money(summary.usdPaid) + " USD)"} ·{" "}
+          <strong>
+            Supplier still owed {invoiceMoney(summary.supplierOwed)}
+          </strong>
         </p>
         <div className="dbz-scroll">
           <table>
@@ -271,7 +301,7 @@ export default function DbzPanel() {
               <tr>
                 <th>Date</th>
                 <th>Paid by</th>
-                <th>CAD paid</th>
+                {isCad && <th>CAD paid</th>}
                 <th>Actual USD paid</th>
                 <th>Notes</th>
               </tr>
@@ -284,7 +314,7 @@ export default function DbzPanel() {
                   <tr key={i}>
                     <td>{p.paid_on}</td>
                     <td>{p.payer}</td>
-                    <td>{cad(p.cad)}</td>
+                    {isCad && <td>{invoiceMoney(p.cad!)}</td>}
                     <td>{money(p.usd)}</td>
                     <td>{p.notes}</td>
                   </tr>
@@ -296,8 +326,14 @@ export default function DbzPanel() {
       <div className="dbz-box">
         <h2>Inventory by set</h2>
         <p>
-          Suggested prices are USD per pack. CAD unit costs preserve the
-          supplier invoice.
+          Suggested prices are in USD. Quoted prices are in {summary.currency}.
+          {!!summary.order.rounding_usd && (
+            <>
+              {" "}
+              Allocated costs include a {money(summary.order.rounding_usd)}{" "}
+              invoice rounding adjustment.
+            </>
+          )}
         </p>
         <label>
           Find a set
@@ -312,7 +348,7 @@ export default function DbzPanel() {
             <thead>
               <tr>
                 <th>Set</th>
-                <th>CAD / pack</th>
+                <th>Quoted {summary.currency} / pack</th>
                 <th>Received</th>
                 <th>Sold</th>
                 <th>Remaining owned</th>
@@ -321,6 +357,7 @@ export default function DbzPanel() {
                 <th>
                   USD cost / pack{summary.provisional ? " (provisional)" : ""}
                 </th>
+                <th>Allocated USD cost</th>
                 <th>Sell at USD</th>
                 {admin && <th>Actions</th>}
               </tr>
@@ -333,7 +370,7 @@ export default function DbzPanel() {
                 .map((i) => (
                   <tr key={i.id}>
                     <td>{i.name}</td>
-                    <td>{cad(i.cad_unit)}</td>
+                    <td>{invoiceMoney(i.quotedUnit)}</td>
                     <td>{i.quantity}</td>
                     <td>{i.sold}</td>
                     <td>
@@ -346,7 +383,12 @@ export default function DbzPanel() {
                         : "For resale"}
                     </td>
                     <td>{money(Math.round(i.cost / i.quantity))}</td>
-                    <td>{money(i.suggested_usd)}</td>
+                    <td>{money(i.cost)}</td>
+                    <td>
+                      {i.suggested_usd == null
+                        ? "Unset"
+                        : money(i.suggested_usd)}
+                    </td>
                     {admin && (
                       <td>
                         <button onClick={() => open("price", i.id)}>
@@ -365,8 +407,8 @@ export default function DbzPanel() {
           <div className="dbz-box">
             <h2>Customer credit history</h2>
             <p>
-              Unused money held for customers is excluded from sales revenue, profit and
-              partner proceeds. Apply or refund credits through an
+              Unused money held for customers is excluded from sales revenue,
+              profit and partner proceeds. Apply or refund credits through an
               admin-reviewed correction.
             </p>
             {(data.customer_credits ?? [])
@@ -376,7 +418,13 @@ export default function DbzPanel() {
                   <strong>
                     {c.buyer}: {money(c.amount)}
                   </strong>{" "}
-                  · {c.applied_receipt_id ? "Applied to a sale from funds held by" : "Held by"} {c.holder} · Original payment {c.received_on}
+                  ·{" "}
+                  {c.refunded_on
+                    ? "Refunded on " + c.refunded_on + " by"
+                    : c.applied_receipt_id
+                      ? "Applied to a sale from funds held by"
+                      : "Held by"}{" "}
+                  {c.holder} · Original payment {c.received_on}
                 </p>
               ))}
           </div>
@@ -395,7 +443,9 @@ export default function DbzPanel() {
           .sort((a, b) => b.sold_on.localeCompare(a.sold_on))
           .map((s) => {
             const receipts = data.receipts.filter((r) => r.sale_id === s.id),
-              received = receipts.reduce((n, r) => n + r.amount, 0);
+              received = receipts
+                .filter((r) => !r.reversed_on)
+                .reduce((n, r) => n + r.amount, 0);
             return (
               <article className="dbz-sale" key={s.id}>
                 <h3>
@@ -454,7 +504,11 @@ export default function DbzPanel() {
                 </p>
                 {receipts.map((r, i) => (
                   <p key={i}>
-                    {r.received_on}: {r.collector} received {money(r.amount)}
+                    {r.received_on}: {r.collector}{" "}
+                    {r.reversed_on
+                      ? "allocation reversed on " + r.reversed_on
+                      : "received"}{" "}
+                    {money(r.amount)}
                     {r.notes ? " · " + r.notes : ""}
                   </p>
                 ))}
@@ -499,7 +553,7 @@ export default function DbzPanel() {
             className="dbz-dialog"
             role="dialog"
             aria-modal="true"
-            aria-label="DBZ transaction"
+            aria-label="Booster pack transaction"
           >
             <form
               onSubmit={(e) => {
@@ -522,6 +576,9 @@ export default function DbzPanel() {
                   )[mode]
                 }
               </h2>
+              <p>
+                {summary.order.name} · {summary.currency} invoice
+              </p>
               {mode !== "price" && (
                 <label>
                   Date
@@ -531,7 +588,7 @@ export default function DbzPanel() {
                     required
                     defaultValue={today()}
                     min={
-                      mode === "sale"
+                      mode === "sale" || mode === "supplier"
                         ? undefined
                         : mode === "ship"
                           ? [
@@ -576,7 +633,7 @@ export default function DbzPanel() {
                                   ? {
                                       ...r,
                                       item_id: i.id,
-                                      price: (i.suggested_usd / 100).toFixed(2),
+                                      price: priceInput(i.suggested_usd),
                                     }
                                   : r,
                               ),
@@ -673,7 +730,7 @@ export default function DbzPanel() {
                           item_id: sellable[0].id,
                           quantity: "1",
                           lineTotal: "",
-                          price: (sellable[0].suggested_usd / 100).toFixed(2),
+                          price: priceInput(sellable[0].suggested_usd),
                         },
                       ])
                     }
@@ -706,7 +763,7 @@ export default function DbzPanel() {
                   </select>
                 </label>
               )}
-              {mode === "supplier" && (
+              {mode === "supplier" && isCad && (
                 <label>
                   CAD amount paid
                   <input
@@ -715,7 +772,7 @@ export default function DbzPanel() {
                     required
                     min="0.01"
                     step="0.01"
-                    max={summary.cadOwed / 100}
+                    max={summary.supplierOwed / 100}
                   />
                 </label>
               )}
@@ -730,13 +787,19 @@ export default function DbzPanel() {
                     required
                     min={mode === "price" ? "0" : "0.01"}
                     step="0.01"
-                    max={mode === "receipt" ? due / 100 : undefined}
+                    max={
+                      mode === "receipt"
+                        ? due / 100
+                        : mode === "supplier" && !isCad
+                          ? summary.supplierOwed / 100
+                          : undefined
+                    }
                     defaultValue={
                       mode === "price"
-                        ? (
-                            (data.items.find((i) => i.id === target)
-                              ?.suggested_usd ?? 0) / 100
-                          ).toFixed(2)
+                        ? priceInput(
+                            summary.items.find((i) => i.id === target)
+                              ?.suggested_usd,
+                          )
                         : undefined
                     }
                   />

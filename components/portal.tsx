@@ -523,14 +523,14 @@ export default function Portal({
         <nav>
           {!demo && (data.admin || ["dread", "1of1"].includes(data.person)) && (
             <a
-              href="/dbz"
+              href="/booster-packs"
               style={{
                 display: "block",
                 padding: "12px 18px",
                 color: "var(--accent)",
               }}
             >
-              DBZ Pack Sales ↗
+              Booster Pack Sales ↗
             </a>
           )}
           {nav.map((n) => (
@@ -632,7 +632,7 @@ export default function Portal({
               </span>
               {data.deals.some((d) => d.costProvisional) && (
                 <p role="status">
-                  DBZ USD inventory costs and profit are provisional until the
+                  CAD order costs in USD and profit are provisional until the
                   supplier is fully paid.
                 </p>
               )}

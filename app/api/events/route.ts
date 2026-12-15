@@ -15,7 +15,7 @@ export async function POST(request: Request) {
       e.dbzOrderId ||
       data.deals.some((d) => d.id === e.dealId && d.dbzOrderId)
     )
-      throw new Error("Use DBZ Pack Sales for this order");
+      throw new Error("Use Booster Pack Sales for this order");
     if (e.loanId) throw new Error("Record loan movements through Loans");
     if (
       e.kind === "void" &&

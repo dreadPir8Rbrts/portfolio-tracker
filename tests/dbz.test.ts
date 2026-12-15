@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { randomUUID as uuid } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { dbzSummary, type DbzData } from "../lib/dbz";
 import { balances } from "../lib/ledger";
-test("DBZ partial FX funding, permissions, inventory, receipts, cancellation and cost finalization", async () => {
+test("Booster packs with fixed USD and partial FX funding, permissions, inventory, receipts, cancellation and cost finalization", async () => {
   const db = new PGlite();
   try {
     await db.exec(
@@ -365,6 +366,131 @@ test("DBZ partial FX funding, permissions, inventory, receipts, cancellation and
       (await db.query("select * from dbz_actions")).rows.length,
       before,
     );
+
+    // USD inventory is final on acquisition, even when only partially funded.
+    const usdOrder = uuid(),
+      a = uuid(),
+      b = uuid();
+    const usdRequest = (kind: string, extra: object = {}) =>
+      request(kind, { order_id: usdOrder, ...extra });
+    const createUsd = usdRequest("create", {
+      name: "Second pack order",
+      source: "Supplier",
+      supplier_currency: "USD",
+      received_on: "2026-01-02",
+      person: "dread",
+      usd: 600,
+      usd_total: 1003,
+      rounding_usd: 3,
+      items: [
+        { id: a, name: "Series A", quantity: 4, original_usd: 200 },
+        { id: b, name: "Series B", quantity: 2, original_usd: 100 },
+      ],
+    });
+    await assert.rejects(save({ ...createUsd, rounding_usd: 0 }), /rounding/);
+    await save(createUsd);
+    await save(createUsd);
+    const loadOrders = async () => {
+      const read = async (table: string) =>
+        (await db.query("select * from dbz_" + table)).rows;
+      const tables = Object.fromEntries(
+        await Promise.all(
+          [
+            "orders",
+            "items",
+            "payments",
+            "sales",
+            "lines",
+            "receipts",
+            "expenses",
+            "customer_credits",
+          ].map(async (t) => [t, await read(t)]),
+        ),
+      );
+      return {
+        ...tables,
+        costs: (await db.query("select id,cost_cents from inventory_items"))
+          .rows,
+      } as DbzData;
+    };
+    const snapshot = await loadOrders();
+    const usdSummary = dbzSummary(snapshot, usdOrder);
+    assert.equal(usdSummary.supplierOwed, 403);
+    assert.equal(usdSummary.provisional, false);
+    assert.equal(usdSummary.basis, 1003);
+    assert.equal(
+      new Date(usdSummary.order.received_on!).toISOString().slice(0, 10),
+      "2026-01-02",
+    );
+    assert.equal(usdSummary.items.find((i) => i.id === a)?.cost, 802);
+    assert.equal(usdSummary.items.find((i) => i.id === b)?.cost, 201);
+    assert.ok(usdSummary.items.every((i) => i.suggested_usd === null));
+    const onlyUsd = async () => {
+      const state = await payloads();
+      return balances(
+        state.deals.filter((d) => d.id === usdOrder),
+        state.events.filter((e) => e.dealId === usdOrder),
+      );
+    };
+    assert.deepEqual(await onlyUsd(), [
+      { from: "1of1", to: "dread", amount: 300 },
+    ]);
+    await login(michael);
+    await assert.rejects(
+      save(usdRequest("supplier", { person: "1of1", usd: 403 })),
+      /Admin/,
+    );
+    await assert.rejects(
+      save(
+        usdRequest("sale", {
+          buyer: "Buyer",
+          lines: [{ item_id: item, quantity: 1, unit_usd: 300 }],
+        }),
+      ),
+    );
+    const packSale = usdRequest("sale", {
+      date: "2026-01-02",
+      buyer: "Buyer",
+      lines: [{ item_id: a, quantity: 1, unit_usd: 300 }],
+    });
+    await save(packSale);
+    await save(
+      usdRequest("receipt", {
+        date: "2026-01-02",
+        sale_id: packSale.id,
+        person: "dread",
+        usd: 180,
+      }),
+    );
+    const partial = dbzSummary(await loadOrders(), usdOrder);
+    assert.equal(partial.owed, 120);
+    assert.equal(partial.profit, 99);
+    assert.equal(partial.supplierOwed, 403);
+    assert.deepEqual(await onlyUsd(), [
+      { from: "1of1", to: "dread", amount: 210 },
+    ]);
+    await login(admin);
+    await assert.rejects(
+      save(usdRequest("supplier", { person: "1of1", usd: 404 })),
+      /exceeds/,
+    );
+    await assert.rejects(
+      save(usdRequest("supplier", { person: "dread", cad: 403, usd: 403 })),
+      /USD payments only/,
+    );
+    await save(
+      usdRequest("supplier", { date: "2026-01-03", person: "1of1", usd: 403 }),
+    );
+    await save(usdRequest("price", { item_id: b, usd: 220 }));
+    const settled = await loadOrders(),
+      final = dbzSummary(settled, usdOrder);
+    assert.equal(final.supplierOwed, 0);
+    assert.equal(final.profit, partial.profit);
+    assert.equal(final.items.find((i) => i.id === b)?.suggested_usd, 220);
+    assert.deepEqual(dbzSummary(settled, order), dbzSummary(snapshot, order));
+    assert.deepEqual(await onlyUsd(), [
+      { from: "1of1", to: "dread", amount: 8 },
+    ]);
   } finally {
     await db.close();
   }

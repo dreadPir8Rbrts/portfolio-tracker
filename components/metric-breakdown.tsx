@@ -55,7 +55,7 @@ export default function MetricBreakdown({
         </p>
         {!proceeds && data.deals.some((d) => d.costProvisional) && (
           <p>
-            DBZ profit uses provisional USD purchase costs until the supplier is
+            Profit for CAD orders uses provisional USD purchase costs until the supplier is
             fully paid.
           </p>
         )}
