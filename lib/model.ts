@@ -88,7 +88,9 @@ export const dealSchema = z
     seller: person.optional(),
     creditObligor: person.optional(),
     funders: z.array(person).max(5).optional(),
-    expenseAllocation: z.enum(["purchase_cost", "equal_per_card"]).optional(),
+    expenseAllocation: z
+      .enum(["purchase_cost", "equal_per_card", "equal_per_priced_item"])
+      .optional(),
   })
   .superRefine((d, c) => {
     if (

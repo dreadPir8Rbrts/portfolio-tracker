@@ -206,3 +206,46 @@ test("final installment cannot silently sell the remaining inventory", () => {
     /unsold inventory/,
   );
 });
+
+test("pooled expenses round once and leave zero-cost inventory untouched", () => {
+  const inventory = [100, 100, 100, 100, 0].map((cost) => ({
+    id: crypto.randomUUID(),
+    kind: "card",
+    name: "Card",
+    quantity: 1,
+    cost,
+  }));
+  const bundle = dealSchema.parse({
+    ...deal,
+    inventory,
+    cost: 400,
+    expenseAllocation: "equal_per_priced_item",
+    members: deal.members.map((m) => ({ ...m, funded: m.weight * 200 })),
+  });
+  const expenses = [103, 103].map((amount) =>
+    entry({ kind: "expense", amount }),
+  );
+  const sales = inventory.map((item) =>
+    entry({
+      amount: 0,
+      saleTerms: { total: 200, fees: 0 },
+      soldItems: [{ itemId: item.id, quantity: 1 }],
+    }),
+  );
+  const result = salePerformance(bundle, [...expenses, ...sales]);
+  assert.deepEqual(
+    result.rows.map((r) => r.cost),
+    [152, 152, 151, 151, 0],
+  );
+  assert.equal(result.owed, 1000);
+  assert.equal(result.received, 0);
+  for (const expense of expenses) {
+    const allocated = result.rows
+      .flatMap((r) => r.expenses)
+      .filter((e) => e.id === expense.id);
+    assert.equal(
+      allocated.reduce((n, e) => n + e.amount, 0),
+      expense.amount,
+    );
+  }
+});

@@ -163,15 +163,35 @@ export function salePerformance(
   const expenses = active.filter(
     (e) => e.dealId === deal.id && e.kind === "expense" && e.date <= asOf,
   );
-  const expenseParts = expenses.map((e) => ({
-    entry: e,
-    costs: split(
-      e.amount,
-      items.map((i) =>
-        deal.expenseAllocation === "equal_per_card" ? i.quantity : i.cost,
-      ),
-    ),
-  }));
+  const pooled = deal.expenseAllocation === "equal_per_priced_item";
+  if (pooled) {
+    // Use the same remainder order for payloads and database inventory.
+    const order = new Map(deal.inventory?.map((item, i) => [item.id, i]));
+    items.sort(
+      (a, b) =>
+        (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) ||
+        a.id.localeCompare(b.id),
+    );
+  }
+  const weights = items.map((i) =>
+    pooled
+      ? Number(i.cost > 0)
+      : deal.expenseAllocation === "equal_per_card"
+        ? i.quantity
+        : i.cost,
+  );
+  let totalExpenses = 0;
+  let previous = items.map(() => 0);
+  const expenseParts = expenses.map((entry) => {
+    if (!pooled) return { entry, costs: split(entry.amount, weights) };
+    // Allocate the total once across equally weighted items. Differences
+    // preserve each expense amount without repeatedly rounding up one card.
+    totalExpenses += entry.amount;
+    const current = split(totalExpenses, weights);
+    const costs = current.map((value, i) => value - previous[i]);
+    previous = current;
+    return { entry, costs };
+  });
   const used = new Map<string, number>();
   const rows: SaleResult[] = [];
   for (const g of groups.sort((a, b) =>
