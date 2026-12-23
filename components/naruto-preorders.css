@@ -1,0 +1,269 @@
+.np {
+  max-width: 1220px;
+  padding: 24px 36px;
+  margin: auto;
+  font-variant-numeric: tabular-nums;
+}
+.np .np-row,
+.np .np-search,
+.np nav,
+.np button,
+.np .np-eyebrow,
+.np .np-top a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.np .np-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.np .np-top,
+.np footer,
+.np p,
+.np .np-goal .np-row:last-child {
+  color: var(--muted);
+  font-size: 13px;
+}
+.np .np-top a {
+  text-decoration: none;
+}
+.np header {
+  margin: 42px 0 22px;
+}
+.np h1 {
+  font-size: clamp(26px, 4vw, 42px);
+  margin: 0;
+}
+.np .np-eyebrow {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  font-size: 11px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.np nav {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+  gap: 25px;
+  overflow: auto;
+}
+.np nav button {
+  padding: 15px 0;
+  white-space: nowrap;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.np nav [aria-current] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.np button:hover,
+.np a:hover,
+.np .np-link,
+.np [role="status"] {
+  color: var(--accent);
+}
+.np button {
+  font-weight: 600;
+  padding: 6px 0;
+}
+.np .np-main,
+.np .np-line {
+  padding: 10px 15px;
+  border-radius: 8px;
+  justify-content: center;
+}
+.np .np-line {
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.np .np-main {
+  background: var(--accent);
+  color: #1b0d03;
+  font-weight: 700;
+}
+.np .np-main:hover {
+  background: var(--accent-hover);
+  color: #1b0d03;
+}
+.np section,
+.np .np-stats > div {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+.np section,
+.np .np-stats {
+  margin-bottom: 18px;
+}
+.np .np-pad,
+.np .np-stats > div,
+.np .np-goal {
+  padding: 22px;
+}
+.np .np-goal {
+  background: linear-gradient(112deg, #251b15, var(--surface) 65%);
+  border-color: #493424;
+}
+.np .np-goal strong {
+  font-size: 34px;
+}
+.np .np-goal strong span {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 22px;
+}
+.np .np-goal b,
+.np .np-pill {
+  border-radius: 20px;
+  padding: 6px 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+}
+.np progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border: none;
+  appearance: none;
+  accent-color: var(--accent);
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 14px 0;
+}
+.np progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.np progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 8px;
+}
+.np .np-stats,
+.np .np-grid,
+.np .np-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.np .np-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.np small {
+  font-size: 12px;
+}
+.np .np-stats strong {
+  display: block;
+  margin-top: 8px;
+  font-size: clamp(17px, 2.2vw, 27px);
+  overflow-wrap: anywhere;
+}
+.np .np-detail {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.np .np-detail:last-child {
+  padding-bottom: 0;
+  border: none;
+}
+.np .np-detail span {
+  color: var(--muted);
+}
+.np .np-detail b,
+.np .np-detail strong {
+  font-weight: 600;
+}
+.np .np-scroll {
+  overflow: auto;
+}
+.np td,
+.np th {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 14px 18px;
+}
+.np th {
+  font-size: 10px;
+}
+.np .np-note {
+  white-space: normal;
+  min-width: 170px;
+  overflow-wrap: anywhere;
+}
+.np .np-status {
+  text-transform: capitalize;
+}
+.np .np-search {
+  flex: 1;
+  min-width: 180px;
+}
+.np .np-row > select {
+  width: auto;
+}
+.np footer {
+  text-align: center;
+  margin: 30px auto;
+}
+.np p {
+  margin: 16px 0;
+}
+.np .np-inset {
+  padding: 12px;
+  background: var(--surface-inset);
+}
+.np form {
+  margin-top: 22px;
+}
+.np dialog {
+  padding: 24px;
+}
+.np dialog .np-main {
+  width: 100%;
+}
+.np [role="alert"] {
+  color: #ff9f91;
+}
+@media (max-width: 800px) {
+  .np {
+    padding: 16px;
+  }
+  .np .np-grid {
+    grid-template-columns: 1fr;
+  }
+  .np .np-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .np .np-pad,
+  .np .np-stats > div,
+  .np .np-goal,
+  .np dialog {
+    padding: 16px;
+  }
+  .np nav {
+    gap: 16px;
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .np nav button {
+    font-size: 13px;
+    padding: 10px 0;
+  }
+  .np header {
+    margin: 26px 0 15px;
+  }
+  .np .np-fields label {
+    min-width: 0;
+  }
+  .np .np-search {
+    flex-basis: 100%;
+  }
+}

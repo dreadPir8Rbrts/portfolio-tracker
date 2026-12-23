@@ -31,6 +31,8 @@ export const config = {
     "/api/events",
     "/dbz",
     "/booster-packs",
+    "/naruto-preorders",
+    "/api/naruto-preorders",
     "/api/dbz",
   ],
 };

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
+  Package,
+  Boxes,
   Layers,
   ArrowLeftRight,
   Users,
@@ -524,13 +526,19 @@ export default function Portal({
           {!demo && (data.admin || ["dread", "1of1"].includes(data.person)) && (
             <a
               href="/booster-packs"
-              style={{
-                display: "block",
-                padding: "12px 18px",
-                color: "var(--accent)",
-              }}
+              className="nav-item business-link"
+              title="Booster Pack Sales"
             >
-              Booster Pack Sales ↗
+              <Package size={17} /> Booster Pack Sales ↗
+            </a>
+          )}
+          {!demo && ["dread", "1of1"].includes(data.person) && (
+            <a
+              href="/naruto-preorders"
+              className="nav-item business-link"
+              title="Naruto TCG Preorders"
+            >
+              <Boxes size={17} /> Naruto TCG Preorders ↗
             </a>
           )}
           {nav.map((n) => (
